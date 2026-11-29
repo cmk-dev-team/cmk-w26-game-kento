@@ -739,7 +739,9 @@ namespace W26Trick {
         w26World("marker_set", W26_COLOR_IDS[robo] + "|" + blocks.nameOfBlock(block))
     }
 
-    //% blockId=w26_marker_back block="$robo の マーカーを もとに もどす"
+    // 11/29 Miya「もとに もどす というのが ダメ。ブロックを けす か air に する じゃないと」→ 文だけ かえた（blockId は 同じ・前の プログラムも そのまま）。
+    // 中身は いままでどおり マーカーに もどす（遊ぶ あいだ マーカーは 見えない・通りぬけられる＝消えて 見える）
+    //% blockId=w26_marker_back block="$robo の マーカーの ブロックを けす"
     //% robo.fieldEditor="imagedropdown" robo.fieldOptions.columns=7 robo.fieldOptions.width=350
     //% weight=95
     export function markerBack(robo: W26Robo): void {

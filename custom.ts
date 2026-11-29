@@ -906,6 +906,14 @@ namespace W26Player {
         w26Person("back", "")
     }
 
+    // 11/29 Miya「アウトゆかは やられる（kill）入れたい」→「やられるは 表現 考えたい。リスポーンする とか」。やられると「やられたとき」も 動き、さわった ベッドか スタートで 生きかえる
+    //% blockId=w26_die block="リスポーンする"
+    //% weight=69
+    export function die(): void {
+        if (w26Tok("die")) return
+        w26Person("die", "")
+    }
+
     //% blockId=w26_say block="メッセージ $text を だす"
     //% text.defl="やったね！"
     //% weight=60

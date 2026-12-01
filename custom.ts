@@ -603,7 +603,7 @@ function w26Dump(): void {
 // うごきだして すぐは とどかない ことが ある（ジュニア冬 11/24 MEE）→ 1.5びょう まって 送る
 loops.runInBackground(function () {
     loops.pause(1500)
-    player.execute("scriptevent w26:alive 0.4.17")
+    player.execute("scriptevent w26:alive 0.4.18")
     w26SendSubs()
     // はい/いいえの 返事が 読めるかを 1回 見る（ありえない スコアで「はい」なら 読めていない）
     player.execute("scriptevent w26:boolcheck " + (w26Has(-2000000, -1999999) ? "ng" : "ok"))
@@ -613,11 +613,10 @@ loops.runInBackground(function () {
         loops.pause(100)
     }
 })
-// チャットで「p」（play の p）→ いま いる 製作区画を テストステージへ 出す（v0.4.9・Miya 11/24「いちいち 押しに 行かないと いけないの？」）
-// ワールドの ruin/areas.js の w26:test が 立っている 区画を 見つける。テストステージの 中で 打っても 出しなおす
-player.onChat("p", function () {
-    player.execute("scriptevent w26:test")
-})
+// 決め打ちの チャット「p」（v0.4.9〜0.4.17）は やめた（v0.4.18）。合図は 子どもが「チャットで 〜と うったとき」＋「テストプレイする・おわる」で 自分で 決める
+// （Miya 12/02「これを作らせて、自分で合図決めさせる」）。テストを おわる 操作を ゴールなど ゲームの 中に 置くと、つんだ 子が もどれない
+//   → 「テストプレイする・おわる」は チャットの イベントの 中でだけ 動く（w26InChat）
+let w26InChat = false
 
 // ワールドからの よびかけに こたえる（プログラムが うごいているかを ワールドが たしかめる）。「〇秒ごとに」の秒も わたす
 // チェストは さわった しゅんかんに 開く・開かないが きまるので、ワールドは 前もって「どの チェストに どの アイテムが いるか」を 知っておく。
@@ -766,6 +765,21 @@ namespace W26Event {
     export function onPoint(n: number, handler: () => void): void {
         w26Reg("point:" + n, handler)
         w26On("w26_point_" + n, handler)
+    }
+
+    // テストプレイの 合図（v0.4.18）。作った子 本人の チャットで 動く（MakeCode の チャットは 本人の 物だけ 来る）
+    //% blockId=w26_on_chat block="チャットで $word と うったとき"
+    //% word.defl="t"
+    //% group="ゲーム" weight=98
+    export function onChat(word: string, handler: () => void): void {
+        w26Reg("chat:" + word, handler)
+        player.onChat(word, function () {
+            w26InChat = true
+            w26Who = W26_ALL
+            w26Delay = 0
+            handler()
+            w26InChat = false
+        })
     }
 }
 
@@ -1052,5 +1066,21 @@ namespace W26Game {
     export function gameOver(): void {
         if (w26Tok("gameover")) return
         w26Person("gameover", "")
+    }
+
+    // テストプレイ（v0.4.18）：製作区画 → テストステージ（アドベンチャー）。ワールドの areas.js の w26:test
+    // テストステージの 中で うつと おわる（区画へ もどる）。チャットの イベントの 外では 動かない（知らせる だけ）
+    //% blockId=w26_test_play block="テストプレイする"
+    //% weight=45
+    export function testPlay(): void {
+        if (w26Tok("tplay")) return
+        player.execute(w26InChat ? "scriptevent w26:test" : "scriptevent w26:tmisuse")
+    }
+
+    //% blockId=w26_test_end block="テストプレイを おわる"
+    //% weight=44
+    export function testEnd(): void {
+        if (w26Tok("tend")) return
+        player.execute(w26InChat ? "scriptevent w26:home" : "scriptevent w26:tmisuse")
     }
 }

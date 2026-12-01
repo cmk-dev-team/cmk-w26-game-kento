@@ -58,3 +58,10 @@ W26Event.onPlate(W26Plate.Blackstone, function () {
 W26Event.onButton(W26Button.Blackstone, function () {
     W26Trick.lastSet(W26Last.Button, GOLD_BLOCK)
 })
+// v0.4.18：テストプレイの 合図（子どもが 決める）
+W26Event.onChat("t", function () {
+    W26Game.testPlay()
+})
+W26Event.onChat("e", function () {
+    W26Game.testEnd()
+})

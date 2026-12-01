@@ -41,3 +41,20 @@ W26Event.onDead(function () { W26Game.gameOver() })
 W26Event.onPoint(3, function () { W26Game.clear() })
 W26Event.onGoal(function () { W26Game.clear() })
 W26Event.onTimeUp(function () { W26Game.gameOver() })
+// v0.4.16：的
+W26Event.onPlate(W26Plate.Stone, function () {
+    W26Game.point(1, W26Change.Add)
+})
+W26Event.onButton(W26Button.Oak, function () {
+    W26Trick.markerSet(W26Robo.Red, PLANKS_OAK)
+})
+W26Event.onTarget(W26Shot.Snowball, function () {
+    W26Player.effectTo(W26Target.Player, W26Effect.Jump, 3, 2)
+})
+// v0.4.17：さいごに 〜・ブラックストーン
+W26Event.onPlate(W26Plate.Blackstone, function () {
+    W26Trick.lastBack(W26Last.Plate)
+})
+W26Event.onButton(W26Button.Blackstone, function () {
+    W26Trick.lastSet(W26Last.Button, GOLD_BLOCK)
+})

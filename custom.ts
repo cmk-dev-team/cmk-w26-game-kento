@@ -132,7 +132,9 @@ enum W26Plate {
     //% block="きん（かるい）" jres=W26Icon.pl_gold
     Gold = 13,
     //% block="てつ（おもい）" jres=W26Icon.pl_iron
-    Iron = 14
+    Iron = 14,
+    //% block="ブラックストーン" jres=W26Icon.pl_blackstone
+    Blackstone = 15
 }
 enum W26Button {
     //% block="いし" jres=W26Icon.bt_stone
@@ -160,7 +162,9 @@ enum W26Button {
     //% block="しんく" jres=W26Icon.bt_crimson
     Crimson = 11,
     //% block="ゆがんだ" jres=W26Icon.bt_warped
-    Warped = 12
+    Warped = 12,
+    //% block="ブラックストーン" jres=W26Icon.bt_blackstone
+    Blackstone = 13
 }
 enum W26Monster {
     //% block="ゾンビ 2" jres=W26Icon.m_zombie
@@ -391,6 +395,34 @@ enum W26Effect {
     //% block="ゆっくり おちる" jres=W26Icon.e_slowfall
     SlowFall = 4
 }
+// 的を うった もの（v0.4.16・Miya 12/01「的が［矢 雪玉 トライデント］でうたれる」）。「いつも／はじめて」は v0.4.17 で やめた（Miya 12/01「はじめてはつかわないとおもう」。1回だけは「さいごに 〜 を けす」で）
+enum W26Shot {
+    //% block="どれか"
+    Any = 0,
+    //% block="矢"
+    Arrow = 1,
+    //% block="雪玉"
+    Snowball = 2,
+    //% block="トライデント"
+    Trident = 3
+}
+const W26_SHOT_IDS = ["any", "arrow", "snowball", "trident"]
+// さいごに 反応した 1こ（v0.4.17・Miya 12/01「より汎用的な形に」「これ単体で意味が分かるものがいい」「さいごに」）
+// その子が さいごに ふんだ・おした・うった・あけようとした 物。イベントの 外（〇秒ごとに）では 遊んでいる 子 それぞれの もの
+enum W26Last {
+    //% block="さいごに ふまれた 感圧板"
+    Plate = 0,
+    //% block="さいごに おされた ボタン"
+    Button = 1,
+    //% block="さいごに うたれた 的"
+    Target = 2,
+    //% block="さいごに あけようとした とびら"
+    Door = 3,
+    //% block="さいごに あけようとした チェスト"
+    Chest = 4
+}
+const W26_LAST_IDS = ["plate", "button", "target", "door", "chest"]
+
 enum W26Change {
     //% block="ふやす"
     Add = 1,
@@ -400,8 +432,8 @@ enum W26Change {
 
 const W26_COLOR_IDS = ["red", "blue", "yellow", "green", "orange", "purple", "aqua", "pink", "black", "white", "brown", "lime", "random"]
 const W26_LOCK_IDS = ["door_red", "door_blue", "door_yellow", "door_green", "chest_normal", "chest_trapped", "chest_copper", "chest_exposed", "chest_weathered", "chest_oxidized"]
-const W26_PLATE_IDS = ["stone", "oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "pale_oak", "crimson", "warped", "gold", "iron"]
-const W26_BUTTON_IDS = ["stone", "oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "pale_oak", "crimson", "warped"]
+const W26_PLATE_IDS = ["stone", "oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "pale_oak", "crimson", "warped", "gold", "iron", "blackstone"]
+const W26_BUTTON_IDS = ["stone", "oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "pale_oak", "crimson", "warped", "blackstone"]
 const W26_MONSTER_IDS = ["zombie", "spider", "slime", "husk", "skeleton", "stray", "cave_spider", "silverfish", "drowned", "zombie_villager", "phantom", "magma_cube", "creeper", "witch", "blaze", "enderman", "pillager", "vindicator", "evoker", "ravager", "warden", "wither", "pig", "chicken", "sheep", "cow", "rabbit"]
 const W26_FX_IDS = ["thunder", "firework", "boom", "minecart", "chest_minecart", "hopper_minecart", "tnt_minecart", "boat", "chest_boat"]   // のりもの（v0.4.8・Miya 11/23「トロッコ・ボートも。トロッコは 各種」）
 const W26_PARTICLE_IDS = ["heart", "sparkle", "totem", "cherry", "note", "flame", "smoke", "boom", "wind"]
@@ -571,7 +603,7 @@ function w26Dump(): void {
 // うごきだして すぐは とどかない ことが ある（ジュニア冬 11/24 MEE）→ 1.5びょう まって 送る
 loops.runInBackground(function () {
     loops.pause(1500)
-    player.execute("scriptevent w26:alive 0.4.11")
+    player.execute("scriptevent w26:alive 0.4.17")
     w26SendSubs()
     // はい/いいえの 返事が 読めるかを 1回 見る（ありえない スコアで「はい」なら 読めていない）
     player.execute("scriptevent w26:boolcheck " + (w26Has(-2000000, -1999999) ? "ng" : "ok"))
@@ -642,6 +674,16 @@ namespace W26Event {
         w26On("w26_button_" + W26_BUTTON_IDS[button], handler)
     }
 
+
+
+    //% blockId=w26_on_target block="的が $shot で うたれたとき"
+    //% group="コース" weight=87
+    export function onTarget(shot: W26Shot, handler: () => void): void {
+        w26Reg("target:" + shot, handler)
+        // 的（マイクラの target）を うった 人の できごと（感圧板を 矢で ふんだ ときと 同じ。あそぶ人に 〇〇 は 当てた人に 効く）
+        w26On("w26_target_" + W26_SHOT_IDS[shot], handler)
+    }
+
     //% blockId=w26_on_out block="アウトゆかに のったとき"
     //% group="コース" weight=85
     export function onOut(handler: () => void): void {
@@ -649,7 +691,7 @@ namespace W26Event {
         w26On("w26_out", handler)
     }
 
-    //% blockId=w26_on_touch block="$lock に さわったとき"
+    //% blockId=w26_on_touch block="$lock を あけようとしたとき"
     //% lock.fieldEditor="imagedropdown" lock.fieldOptions.columns=5 lock.fieldOptions.width=250
     //% group="コース" weight=80
     export function onTouch(lock: W26Lock, handler: () => void): void {
@@ -729,7 +771,7 @@ namespace W26Event {
 
 //% color="#E8A202" weight=90 block="しかけ" icon=""
 namespace W26Trick {
-    //% blockId=w26_marker_set block="$robo の マーカーを $block に する"
+    //% blockId=w26_marker_set block="$robo の マーカーの 場所に $block を 設置する"
     //% robo.fieldEditor="imagedropdown" robo.fieldOptions.columns=7 robo.fieldOptions.width=350
     //% block.shadow=minecraftBlock
     //% weight=100
@@ -747,6 +789,22 @@ namespace W26Trick {
     export function markerBack(robo: W26Robo): void {
         if (w26Tok("mback:" + robo)) return
         w26World("marker_back", W26_COLOR_IDS[robo])
+    }
+
+    // さいごに 反応した 1こに 起こす（v0.4.17・Miya 12/01）。マーカーの 2つと 対。空気を えらぶと けすと 同じ。スタートしなおすと もどる
+    //% blockId=w26_last_set block="$last の 場所に $block を 設置する"
+    //% block.shadow=minecraftBlock
+    //% weight=94
+    export function lastSet(last: W26Last, block: number): void {
+        if (w26Tok("lset:" + last + ":" + block)) return
+        w26World("last_set", W26_LAST_IDS[last] + "|" + blocks.nameOfBlock(block))
+    }
+
+    //% blockId=w26_last_back block="$last を けす"
+    //% weight=93
+    export function lastBack(last: W26Last): void {
+        if (w26Tok("lback:" + last)) return
+        w26World("last_set", W26_LAST_IDS[last] + "|air")
     }
 
     //% blockId=w26_monster block="$robo の マーカーで $kind を だす"
@@ -806,7 +864,7 @@ namespace W26Trick {
         w26World("floor_on", W26_COLOR_IDS[floor])
     }
 
-    //% blockId=w26_key_open block="もし $item を もっていたら ひらく|そうでないなら ひらかない"
+    //% blockId=w26_key_open block="もし あけようとした人が $item を もっていたら ひらく|そうでないなら ひらかない"
     //% inlineInputMode=external
     //% item.shadow=minecraftItem
     //% weight=62

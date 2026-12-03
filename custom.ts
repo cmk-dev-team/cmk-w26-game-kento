@@ -407,6 +407,42 @@ enum W26Shot {
     Trident = 3
 }
 const W26_SHOT_IDS = ["any", "arrow", "snowball", "trident"]
+// 色つきの 的（v0.4.19・Miya 12/04「色つきの的を新しく作る…ありでは？」）。ワールドの 部品 cmk:w26_target_<色>
+enum W26TargetColor {
+    //% block="あか"
+    Red = 0,
+    //% block="あお"
+    Blue = 1,
+    //% block="きいろ"
+    Yellow = 2,
+    //% block="みどり"
+    Green = 3
+}
+const W26_TCOLOR_IDS = ["red", "blue", "yellow", "green"]
+// 音（v0.4.19・Miya 12/04「playsound もほしい。消える床のとき」）。course_dev/minecraft/playsounds.md の 落ち着いた 物（ワールドの SOUNDS と 同じ 順）
+enum W26Sound {
+    //% block="ピン"
+    Pin = 0,
+    //% block="ポロン"
+    Poron = 1,
+    //% block="キラキラ"
+    Kira = 2,
+    //% block="カチッ"
+    Kachi = 3,
+    //% block="ベル"
+    Bell = 4,
+    //% block="ハープ"
+    Harp = 5,
+    //% block="まほう"
+    Magic = 6,
+    //% block="かぜ"
+    Wind = 7,
+    //% block="ドン"
+    Don = 8,
+    //% block="ピコン"
+    Pikon = 9
+}
+const W26_SOUND_IDS = ["pin", "poron", "kira", "kachi", "bell", "harp", "magic", "wind", "don", "pikon"]
 // さいごに 反応した 1こ（v0.4.17・Miya 12/01「より汎用的な形に」「これ単体で意味が分かるものがいい」「さいごに」）
 // その子が さいごに ふんだ・おした・うった・あけようとした 物。イベントの 外（〇秒ごとに）では 遊んでいる 子 それぞれの もの
 enum W26Last {
@@ -683,6 +719,14 @@ namespace W26Event {
         w26On("w26_target_" + W26_SHOT_IDS[shot], handler)
     }
 
+    //% blockId=w26_on_ctarget block="$color の 的が $shot で うたれたとき"
+    //% group="コース" weight=86
+    export function onColorTarget(color: W26TargetColor, shot: W26Shot, handler: () => void): void {
+        w26Reg("ctarget:" + color + ":" + shot, handler)
+        // 色つきの 的（cmk:w26_target_<色>）だけ。「的が 〜で うたれたとき」は 色つきも ふくめ どの 的でも 来る
+        w26On("w26_ctarget_" + W26_TCOLOR_IDS[color] + "_" + W26_SHOT_IDS[shot], handler)
+    }
+
     //% blockId=w26_on_out block="アウトゆかに のったとき"
     //% group="コース" weight=85
     export function onOut(handler: () => void): void {
@@ -856,6 +900,14 @@ namespace W26Trick {
     export function particle(robo: W26Robo, p: W26Particle): void {
         if (w26Tok("part:" + robo + ":" + p)) return
         w26World("particle", W26_COLOR_IDS[robo] + "|" + W26_PARTICLE_IDS[p])
+    }
+
+    //% blockId=w26_sound block="$s を ならす"
+    //% weight=77
+    export function sound(s: W26Sound): void {
+        if (w26Tok("sound:" + s)) return
+        // 音（v0.4.19・Miya 12/04）。あそぶ人に 鳴らす（Miya「〔あか〕の マーカーで…なんで」→ マーカーは いらない）
+        w26Person("sound", W26_SOUND_IDS[s])
     }
 
     // 一覧から 外した（11/25 Miya「きえるブロックって冷静にいらないよね」→ マーカーを ブロックに する／もとに もどす で 作る）。前の プログラムは 動く

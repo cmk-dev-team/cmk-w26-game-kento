@@ -65,3 +65,11 @@ W26Event.onChat("t", function () {
 W26Event.onChat("e", function () {
     W26Game.testEnd()
 })
+// v0.4.19：色つきの 的・音
+W26Event.onColorTarget(W26TargetColor.Blue, W26Shot.Arrow, function () {
+    W26Trick.markerSet(W26Robo.Blue, GOLD_BLOCK)
+    W26Trick.sound(W26Sound.Kira)
+})
+W26Event.onColorTarget(W26TargetColor.Red, W26Shot.Any, function () {
+    W26Trick.sound(W26Sound.Wind)
+})

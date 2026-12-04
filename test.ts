@@ -33,6 +33,8 @@ W26Event.onOut(function () { W26Player.back(); W26Player.particle(W26Particle.He
 W26Event.onGot(DIAMOND, function () { W26Game.point(1, W26Change.Add) })
 W26Event.onTouch(W26Lock.DoorRed, function () { W26Trick.keyOpen(TRIPWIRE_HOOK) })
 W26Event.onTouch(W26Lock.Copper, function () { W26Trick.keyOpen(TRIPWIRE_HOOK) })
+W26Event.onTouch(W26Lock.DoorBlue, function () { W26Trick.keyPoint(3, W26Cmp.Ge) })
+W26Event.onTouch(W26Lock.Trapped, function () { W26Trick.keyPoint(2, W26Cmp.Le) })
 W26Event.onUse(BLAZE_ROD, function () { W26Trick.fx(W26Robo.Red, W26Fx.Firework) })
 W26Event.onDown(W26MonsterDown.All, function () { W26Game.point(2, W26Change.Add) })
 W26Event.onDown(W26MonsterDown.Zombie, function () { W26Game.point(1, W26Change.Add) })

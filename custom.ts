@@ -15,6 +15,8 @@
 //     チェスト：開くかは クリックの その場で きまる。だから スタート前（w26_ping）に「チェストに さわったとき」の 中を 下見して w26:guard で 教えておく
 //     とびら：さわったら key_open を 送り、ワールドが その人の もちものを 見て 消す
 //     チェストは ふつうは 開く。とじて おくのは この ブロックの「ひらかない」。とびら（専用）は 置いたときから とじていて「ひらく」で 消える
+//   ・v0.4.20（Miya 12/04）：とびら → 1マスの「かぎブロック」（どうせ ドアの ように 開かないので）。さわった 1つだけ 消える
+//     ことば「ひらく／ひらかない」→「かぎを あける／そうでないなら あかない」。「もし ★が 〇 〔いじょう・おなじ・いか〕なら」の 形を 足した
 //   ・つかまった → こうげきされた／★は ふやす・へらす を 1つのブロックで／ゆか → きえるブロック（けす・もどす）
 //   ・MakeCode に もとからある分類は かくす（作品の pxt.json の toolboxFilter）。だから「くりかえす」は ここに ある
 // ■ マルチ（v0.3）：作った子の MakeCode が操作盤。知らせの名前に 遊ぶ人の番号（_0〜_7、だれでもない＝_a）。
@@ -80,14 +82,23 @@ enum W26Door {
     //% block="みどり" jres=W26Icon.door_green
     Green = 3
 }
+enum W26Cmp {
+    //% block="いじょう"
+    Ge = 0,
+    //% block="おなじ"
+    Eq = 1,
+    //% block="いか"
+    Le = 2
+}
+const W26_CMP_IDS = ["ge", "eq", "le"]
 enum W26Lock {
-    //% block="あかの とびら" jres=W26Icon.door_red
+    //% block="あかの かぎブロック" jres=W26Icon.door_red
     DoorRed = 0,
-    //% block="あおの とびら" jres=W26Icon.door_blue
+    //% block="あおの かぎブロック" jres=W26Icon.door_blue
     DoorBlue = 1,
-    //% block="きいろの とびら" jres=W26Icon.door_yellow
+    //% block="きいろの かぎブロック" jres=W26Icon.door_yellow
     DoorYellow = 2,
-    //% block="みどりの とびら" jres=W26Icon.door_green
+    //% block="みどりの かぎブロック" jres=W26Icon.door_green
     DoorGreen = 3,
     //% block="チェスト" jres=W26Icon.ch_chest
     Chest = 4,
@@ -930,7 +941,7 @@ namespace W26Trick {
         w26World("floor_on", W26_COLOR_IDS[floor])
     }
 
-    //% blockId=w26_key_open block="もし あけようとした人が $item を もっていたら ひらく|そうでないなら ひらかない"
+    //% blockId=w26_key_open block="もし あけようとした人が $item を もっていたら かぎを あける|そうでないなら あかない"
     //% inlineInputMode=external
     //% item.shadow=minecraftItem
     //% weight=62
@@ -943,7 +954,19 @@ namespace W26Trick {
         w26World("key_open", w26ItemName(item))
     }
 
-    //% blockId=w26_door_open block="$door の とびらを ひらく"
+    //% blockId=w26_key_point block="もし あけようとした人の ★が $n $cmp なら かぎを あける|そうでないなら あかない"
+    //% inlineInputMode=external
+    //% n.defl=3 n.min=0 n.max=99
+    //% weight=61
+    export function keyPoint(n: number, cmp: W26Cmp): void {
+        const c = W26_CMP_IDS[cmp]
+        if (w26Tok("keypoint:" + n + ":" + c)) return
+        // かぎを もっていたら と 同じ：さわった かぎブロックは ワールドが その人の ★を 見て 消す。チェストは 下見で 「@ge3」の 形で 教える（12/04 Miya）
+        if (w26Probe) { w26Guards.push(w26Probe + "=@" + c + n); return }
+        w26World("key_point", n + "|" + c)
+    }
+
+    //% blockId=w26_door_open block="$door の かぎブロックを あける"
     //% door.fieldEditor="imagedropdown" door.fieldOptions.columns=4 door.fieldOptions.width=200
     //% weight=60
     export function doorOpen(door: W26Door): void {

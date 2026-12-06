@@ -568,29 +568,90 @@ function w26SendSubs(): void {
 function w26Has(lo: number, hi: number): boolean {
     return player.execute("testfor @s[scores={w26ev=" + lo + ".." + hi + "}]")
 }
+// 12/06（Miya「のってすぐには反応しない。いつも」）：スコアを けたごとに いっぺんに 聞く
+//   ワールド（セット 0.4.27〜）は 同じ 数を 2進の けたごとに w26b0〜w26b9 にも 書く。けたの 数だけ testfor を 同時に 出し、返事を まとめて 待つ
+//   （2分さがしは 返事を 1こずつ 6〜7回 待って いた）。0 が 返ったら 古い ワールド → これまでの 2分さがし
+//   待つのに タイマー（pause）は 使わない：MakeCode を とじて いる あいだ タイマーは 1びょうおきに なる。返事を 待つ コマンドを 時計の かわりに する
+let w26Got = 0          // 読めた 知らせの 数
+let w26Looping = false
+// 読みに 行く 回し：返事 1こぶんの 間かくで 聞きつづける（pause を 使わない＝MakeCode を とじて いても 止まらない）
+//   何も 来ない まま 20000回（歩いても いない・数分）なら やめる。歩いた・落ちた の 知らせで また 回す
+//   （時計の 関数が この MakeCode に ない。返事が すぐ 返る＝つながって いない ときに から回りで 固めない ための 上限）
+function w26Loop(): void {
+    if (w26Looping) return
+    w26Looping = true
+    loops.runInBackground(function () {
+        let idle = 0
+        let got = w26Got
+        while (idle < 20000 && w26Msgs.length > 0) {
+            if (w26Busy) w26Has(-2000000, -1999999)
+            else w26Check()
+            if (w26Got != got) {
+                got = w26Got
+                idle = 0
+            } else idle += 1
+        }
+        w26Looping = false
+    })
+}
+function w26Wake(): void {
+    w26Check()
+    w26Loop()
+}
+let w26Bit: boolean[] = []
+let w26BitDone = 0
+function w26BitAsk(k: number): void {
+    loops.runInBackground(function () {
+        w26Bit[k] = player.execute("testfor @s[scores={w26b" + k + "=1}]")
+        w26BitDone += 1
+    })
+}
+function w26ReadBits(max: number): number {
+    let nb = 1
+    let cap = 2
+    while (cap <= max && nb < 10) {
+        nb += 1
+        cap = cap * 2
+    }
+    w26BitDone = 0
+    for (let k = 0; k < nb; k++) w26Bit[k] = false
+    for (let k = 1; k < nb; k++) w26BitAsk(k)
+    w26Bit[0] = player.execute("testfor @s[scores={w26b0=1}]")
+    w26BitDone += 1
+    for (let n = 0; n < 30 && w26BitDone < nb; n++) player.execute("testfor @s[scores={w26b0=1}]")
+    if (w26BitDone < nb) return 0
+    let v = 0
+    for (let k = nb - 1; k >= 0; k--) v = v * 2 + (w26Bit[k] ? 1 : 0)
+    return v
+}
 function w26Check(): void {
     if (w26Busy || w26Msgs.length == 0) return
     w26Busy = true
     for (let n = 0; n < 20; n++) {
         if (!w26Has(1, 99999)) break
-        let lo = 1
-        let hi = 2 * w26Msgs.length + 2
-        while (lo < hi) {
-            const mid = Math.floor((lo + hi) / 2)
-            if (w26Has(lo, mid)) hi = mid
-            else lo = mid + 1
+        const top = 2 * w26Msgs.length + 2
+        let lo = w26ReadBits(top)
+        if (lo < 1 || lo > top) {
+            lo = 1
+            let hi = top
+            while (lo < hi) {
+                const mid = Math.floor((lo + hi) / 2)
+                if (w26Has(lo, mid)) hi = mid
+                else lo = mid + 1
+            }
         }
         if (lo == w26Last) break     // さっき 読んだ 物（ack が まだ とどいていない）
         w26Last = lo
+        w26Got += 1
         player.execute("scriptevent w26:ack " + lo)
         w26Fire(Math.floor((lo - 1) / 2))
     }
     w26Busy = false
 }
-player.onTravelled(TravelMethod.Walk, function () { w26Check() })
-player.onTravelled(TravelMethod.Sprint, function () { w26Check() })
-player.onTravelled(TravelMethod.Fly, function () { w26Check() })
-player.onTravelled(TravelMethod.Fall, function () { w26Check() })
+player.onTravelled(TravelMethod.Walk, function () { w26Wake() })
+player.onTravelled(TravelMethod.Sprint, function () { w26Wake() })
+player.onTravelled(TravelMethod.Fly, function () { w26Wake() })
+player.onTravelled(TravelMethod.Fall, function () { w26Wake() })
 
 function w26On(name: string, handler: () => void): void {
     w26Listen(name + "_a", function () {
@@ -656,10 +717,7 @@ loops.runInBackground(function () {
     // はい/いいえの 返事が 読めるかを 1回 見る（ありえない スコアで「はい」なら 読めていない）
     player.execute("scriptevent w26:boolcheck " + (w26Has(-2000000, -1999999) ? "ng" : "ok"))
     w26Dump()
-    while (true) {
-        w26Check()
-        loops.pause(100)
-    }
+    w26Loop()
 })
 // 決め打ちの チャット「p」（v0.4.9〜0.4.17）は やめた（v0.4.18）。合図は 子どもが「チャットで 〜と うったとき」＋「テストプレイする・おわる」で 自分で 決める
 // （Miya 12/02「これを作らせて、自分で合図決めさせる」）。テストを おわる 操作を ゴールなど ゲームの 中に 置くと、つんだ 子が もどれない

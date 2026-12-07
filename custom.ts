@@ -1172,9 +1172,8 @@ namespace W26Game {
         wait(Math.max(1, Math.round(ticks)) / 20)
     }
 
-    // 一覧から 外した（11/25 Miya「1だけ同意」・11/23「〇回 くりかえす は 用意しない」）。前の プログラムは 動く
+    // 11/25 に 一覧から 外した（Miya「1だけ同意」・11/23「〇回 くりかえす は 用意しない」）→ 12/07 一覧に もどした（Miya：Day1 の デモ4＝くりかえしは チャレンジわく。v0.4.23）
     //% blockId=w26_repeat block="$times 回 くりかえす"
-    //% deprecated=1
     //% times.defl=4 times.min=1 times.max=100
     //% handlerStatement=1
     //% weight=70

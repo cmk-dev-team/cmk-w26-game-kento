@@ -395,17 +395,33 @@ enum W26Particle {
     //% block="かぜ" jres=W26Icon.p_wind
     Wind = 8
 }
-enum W26Effect {
-    //% block="ジャンプ力" jres=W26Icon.e_jump
+enum W26Effect {   // 名前は マイクラと 同じ（12/10 Miya「マイクラと同じでいいじゃん、ジュニアじゃないし」）
+    //% block="跳躍力上昇" jres=W26Icon.e_jump
     Jump = 0,
-    //% block="はやくなる" jres=W26Icon.e_speed
+    //% block="移動速度上昇" jres=W26Icon.e_speed
     Speed = 1,
-    //% block="おそくなる" jres=W26Icon.e_slow
+    //% block="移動速度低下" jres=W26Icon.e_slow
     Slow = 2,
-    //% block="ふわふわ うく" jres=W26Icon.e_float
+    //% block="浮遊" jres=W26Icon.e_float
     Float = 3,
-    //% block="ゆっくり おちる" jres=W26Icon.e_slowfall
-    SlowFall = 4
+    //% block="落下速度低下" jres=W26Icon.e_slowfall
+    SlowFall = 4,
+    //% block="透明化" jres=W26Icon.e_invis
+    Invisible = 5,
+    //% block="暗視" jres=W26Icon.e_night
+    NightVision = 6,
+    //% block="火炎耐性" jres=W26Icon.e_fireres
+    FireResist = 7,
+    //% block="水中呼吸" jres=W26Icon.e_water
+    WaterBreath = 8,
+    //% block="再生能力" jres=W26Icon.e_regen
+    Regen = 9,
+    //% block="耐性" jres=W26Icon.e_resist
+    Resist = 10,
+    //% block="体力増強" jres=W26Icon.e_hpboost
+    HealthBoost = 11,
+    //% block="暗闇" jres=W26Icon.e_dark
+    Darkness = 12
 }
 // 的を うった もの（v0.4.16・Miya 12/01「的が［矢 雪玉 トライデント］でうたれる」）。「いつも／はじめて」は v0.4.17 で やめた（Miya 12/01「はじめてはつかわないとおもう」。1回だけは「さいごに 〜 を けす」で）
 enum W26Shot {
@@ -486,7 +502,7 @@ const W26_MONSTER_IDS = ["zombie", "spider", "slime", "husk", "skeleton", "stray
 const W26_FX_IDS = ["thunder", "firework", "boom", "minecart", "chest_minecart", "hopper_minecart", "tnt_minecart", "boat", "chest_boat"]   // のりもの（v0.4.8・Miya 11/23「トロッコ・ボートも。トロッコは 各種」）
 const W26_PARTICLE_IDS = ["heart", "sparkle", "totem", "cherry", "note", "flame", "smoke", "boom", "wind"]
 function w26TargetId(who: number): string { return who < 0 ? "player" : W26_MONSTER_IDS[who] }
-const W26_EFFECT_IDS =["jump", "speed", "slow", "float", "slowfall"]
+const W26_EFFECT_IDS =["jump", "speed", "slow", "float", "slowfall", "invis", "night", "fireres", "water", "regen", "resist", "hpboost", "dark"]   // v0.4.25 12/10 エフェクト 13種（さすけ先生との 通し）
 let w26Watch: string[] = []  // 「〔アイテム〕を 手に入れたとき・つかったとき」で 見る アイテム（番号:名前）。スタート前に ワールドに わたす
 // アイテムは ゲームの 名前で ワールドに わたす（blocks.nameOfBlock。MEE で「Wheat Seeds」「Chainmail Helmet」と 返るのを 見た・Miya 11/23）
 function w26ItemName(item: number): string { return blocks.nameOfBlock(item) }
@@ -571,31 +587,33 @@ function w26Has(lo: number, hi: number): boolean {
 // 12/06（Miya「のってすぐには反応しない。いつも」）：スコアを けたごとに いっぺんに 聞く
 //   ワールド（セット 0.4.27〜）は 同じ 数を 2進の けたごとに w26b0〜w26b9 にも 書く。けたの 数だけ testfor を 同時に 出し、返事を まとめて 待つ
 //   （2分さがしは 返事を 1こずつ 6〜7回 待って いた）。0 が 返ったら 古い ワールド → これまでの 2分さがし
-//   待つのに タイマー（pause）は 使わない：MakeCode を とじて いる あいだ タイマーは 1びょうおきに なる。返事を 待つ コマンドを 時計の かわりに する
+//   けたの 返事を 待つのに タイマー（pause）は 使わない：MakeCode を とじて いる あいだ タイマーは 1びょうおきに なる。返事を 待つ コマンドを 時計の かわりに する（聞きに 行く 間かくは 下の w26Loop＝1びょう）
 let w26Got = 0          // 読めた 知らせの 数
 let w26Looping = false
-// 読みに 行く 回し：返事 1こぶんの 間かくで 聞きつづける（pause を 使わない＝MakeCode を とじて いても 止まらない）
-//   何も 来ない まま 20000回（歩いても いない・数分）なら やめる。歩いた・落ちた の 知らせで また 回す
-//   （時計の 関数が この MakeCode に ない。返事が すぐ 返る＝つながって いない ときに から回りで 固めない ための 上限）
+// 読みに 行く 回し（0.4.24・12/10 Miya「進めて」）：1びょうに 1回だけ 聞く
+//   0.4.22〜0.4.23 は 返事 1こぶんの 間かくで 聞きつづけ（1人 1びょう 50回ほど）、ホストの MEE が 約 1コア 重く なって いた（12/10 の 計測）。
+//   セット 0.6.0〜 は ワールドが 自分で プログラムを 動かし、0.6.3 からは ▶ の 直後・わからない 名前も ワールドが 片づける。
+//   MakeCode が 読む 知らせは 先生が w26:runmode makecode に もどした とき・知らない ブロックが ある ときだけ → 1びょう おくれても よい
+//   何も 来ない まま 600回（10分）で やめ、歩いた・落ちた で また 回す
 function w26Loop(): void {
     if (w26Looping) return
     w26Looping = true
     loops.runInBackground(function () {
         let idle = 0
         let got = w26Got
-        while (idle < 20000 && w26Msgs.length > 0) {
-            if (w26Busy) w26Has(-2000000, -1999999)
-            else w26Check()
+        while (idle < 600 && w26Msgs.length > 0) {
+            w26Check()
             if (w26Got != got) {
                 got = w26Got
                 idle = 0
             } else idle += 1
+            loops.pause(1000)
         }
         w26Looping = false
     })
 }
+// 歩いた・落ちた：回しが 止まって いれば 回す（その場では 聞かない＝歩く たびに コマンドを 送らない）
 function w26Wake(): void {
-    w26Check()
     w26Loop()
 }
 let w26Bit: boolean[] = []

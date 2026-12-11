@@ -435,18 +435,7 @@ enum W26Shot {
     Trident = 3
 }
 const W26_SHOT_IDS = ["any", "arrow", "snowball", "trident"]
-// 色つきの 的（v0.4.19・Miya 12/04「色つきの的を新しく作る…ありでは？」）。ワールドの 部品 cmk:w26_target_<色>
-enum W26TargetColor {
-    //% block="あか"
-    Red = 0,
-    //% block="あお"
-    Blue = 1,
-    //% block="きいろ"
-    Yellow = 2,
-    //% block="みどり"
-    Green = 3
-}
-const W26_TCOLOR_IDS = ["red", "blue", "yellow", "green"]
+// 色つきの 的は 12/12 外した（Miya「いったん 色付き的ブロックを すべて 消しておこう」「もちろん makecode もだよ」）。もどすときは v0.4.25 の custom.ts から
 // 音（v0.4.19・Miya 12/04「playsound もほしい。消える床のとき」）。course_dev/minecraft/playsounds.md の 落ち着いた 物（ワールドの SOUNDS と 同じ 順）
 enum W26Sound {
     //% block="ピン"
@@ -807,14 +796,6 @@ namespace W26Event {
         w26On("w26_target_" + W26_SHOT_IDS[shot], handler)
     }
 
-    //% blockId=w26_on_ctarget block="$color の 的が $shot で うたれたとき"
-    //% group="コース" weight=86
-    export function onColorTarget(color: W26TargetColor, shot: W26Shot, handler: () => void): void {
-        w26Reg("ctarget:" + color + ":" + shot, handler)
-        // 色つきの 的（cmk:w26_target_<色>）だけ。「的が 〜で うたれたとき」は 色つきも ふくめ どの 的でも 来る
-        w26On("w26_ctarget_" + W26_TCOLOR_IDS[color] + "_" + W26_SHOT_IDS[shot], handler)
-    }
-
     //% blockId=w26_on_out block="アウトゆかに のったとき"
     //% group="コース" weight=85
     export function onOut(handler: () => void): void {
@@ -891,6 +872,15 @@ namespace W26Event {
         w26OnAll("w26_timeup", handler)
     }
 
+    // のこり時間（v0.4.26・Miya 12/11）。ワールドが 数えて、画面の ⏱ が その 数に かわる ときに 知らせる（「〇秒で おわりに する」を つかった ときだけ）
+    //% blockId=w26_on_left block="のこり時間が $n 秒に なったとき"
+    //% n.defl=10 n.min=1
+    //% group="時間・★" weight=42
+    export function onLeft(n: number, handler: () => void): void {
+        w26Reg("left:" + n, handler)
+        w26OnAll("w26_left_" + n, handler)
+    }
+
     //% blockId=w26_on_point block="★が $n に なったとき"
     //% n.defl=5 n.min=1
     //% group="時間・★" weight=40
@@ -901,7 +891,7 @@ namespace W26Event {
 
     // テストプレイの 合図（v0.4.18）。作った子 本人の チャットで 動く（MakeCode の チャットは 本人の 物だけ 来る）
     //% blockId=w26_on_chat block="チャットで $word と うったとき"
-    //% word.defl="t"
+    //% word.defl="go"   // v0.4.26 Miya 12/11「デフォルト、tじゃなくてgoに」
     //% group="ゲーム" weight=98
     export function onChat(word: string, handler: () => void): void {
         w26Reg("chat:" + word, handler)
@@ -1221,7 +1211,7 @@ namespace W26Game {
 
     // テストプレイ（v0.4.18）：製作区画 → テストステージ（アドベンチャー）。ワールドの areas.js の w26:test
     // テストステージの 中で うつと おわる（区画へ もどる）。チャットの イベントの 外では 動かない（知らせる だけ）
-    //% blockId=w26_test_play block="テストプレイする"
+    //% blockId=w26_test_play block="テストプレイを はじめる"   // v0.4.26 Miya 12/11「おわる なら 対応は はじめる」（blockId は そのまま＝前の プログラムも 動く）
     //% weight=45
     export function testPlay(): void {
         if (w26Tok("tplay")) return

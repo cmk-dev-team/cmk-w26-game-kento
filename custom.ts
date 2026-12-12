@@ -508,6 +508,23 @@ let w26TouchIds: string[] = []
 let w26TouchFns: (() => void)[] = []
 let w26Everys: number[] = [] // 「〇秒ごとに」の秒（番号＝ならび順）。ワールドに わたす
 
+// ゲスト（あとから 入った 人）の MakeCode が 送る コマンドは、1こが 長いと ホストから 切断される（v0.4.27・12/12。見立て：512 バイト。game/jiken-20261212-1600.md）
+// → ワールドへ 送る コマンドは 1こ W26_CMD_MAX バイトまで。長く なる 物（subs・prog）は W26_PART バイトごとに 切って 送る。それでも 長い 物は 送らず、ワールドへ w26:toolong で 知らせる
+const W26_CMD_MAX = 400
+const W26_PART = 200
+function w26Bytes(s: string): number {
+    let n = 0
+    for (let i = 0; i < s.length; i++) {
+        const c = s.charCodeAt(i)
+        n += c < 128 ? 1 : (c < 2048 ? 2 : 3)
+    }
+    return n
+}
+function w26Cmd(id: string, message: string): void {
+    const c = "scriptevent w26:" + id + " " + message
+    if (w26Bytes(c) > W26_CMD_MAX) player.execute("scriptevent w26:toolong " + id)
+    else player.execute(c)
+}
 function w26Head(who: number, delay: number): string {
     const w = who >= W26_REPLAY ? who - W26_REPLAY : who
     const t = Math.round(delay * 20)
@@ -517,7 +534,7 @@ function w26Head(who: number, delay: number): string {
 function w26World(id: string, message: string): void {
     const me = w26Who, d = w26Delay
     if (w26Probe) return
-    if (me < W26_REPLAY) player.execute("scriptevent w26:" + id + " " + w26Head(me, d) + message)
+    if (me < W26_REPLAY) w26Cmd(id, w26Head(me, d) + message)
     w26Who = me
     w26Delay = d
 }
@@ -525,7 +542,7 @@ function w26World(id: string, message: string): void {
 function w26Person(id: string, message: string): void {
     const me = w26Who, d = w26Delay
     if (w26Probe) return
-    player.execute("scriptevent w26:" + id + " " + w26Head(me, d) + message)
+    w26Cmd(id, w26Head(me, d) + message)
     w26Who = me
     w26Delay = d
 }
@@ -561,7 +578,7 @@ function w26SendSubs(): void {
     let parts: string[] = []
     let cur = ""
     for (let i = 0; i < w26Msgs.length; i++) {
-        if (cur.length + w26Msgs[i].length > 1200) {
+        if (cur.length > 0 && cur.length + w26Msgs[i].length > W26_PART) {
             parts.push(cur)
             cur = ""
         }
@@ -711,7 +728,17 @@ function w26Dump(): void {
         w26Dumping = true
         w26EvFns[i]()
         w26Dumping = false
-        player.execute("scriptevent w26:prog " + i + "/" + n + "¦" + w26EvToks[i] + (w26Toks.length ? "¦" + w26Toks.join("¦") : ""))
+        // あふれる 分は 先に w26:progx で 送る（ワールドが ためる）。さいごに w26:prog＝この イベントは そろった
+        let cur = ""
+        for (let k = 0; k < w26Toks.length; k++) {
+            const t = "¦" + w26Toks[k]
+            if (cur.length > 0 && w26Bytes(cur) + w26Bytes(t) > W26_PART) {
+                w26Cmd("progx", i + "/" + n + cur)
+                cur = ""
+            }
+            cur += t
+        }
+        w26Cmd("prog", i + "/" + n + "¦" + w26EvToks[i] + cur)
     }
     w26Who = W26_ALL
     w26Delay = 0
@@ -719,7 +746,7 @@ function w26Dump(): void {
 // うごきだして すぐは とどかない ことが ある（ジュニア冬 11/24 MEE）→ 1.5びょう まって 送る
 loops.runInBackground(function () {
     loops.pause(1500)
-    player.execute("scriptevent w26:alive 0.4.18")
+    player.execute("scriptevent w26:alive 0.4.27")
     w26SendSubs()
     // はい/いいえの 返事が 読めるかを 1回 見る（ありえない スコアで「はい」なら 読めていない）
     player.execute("scriptevent w26:boolcheck " + (w26Has(-2000000, -1999999) ? "ng" : "ok"))
@@ -746,9 +773,9 @@ w26Listen("w26_ping", function () {
     w26Probe = ""
     w26Who = W26_ALL
     w26Delay = 0
-    player.execute("scriptevent w26:guard a;" + w26Guards.join(","))
-    player.execute("scriptevent w26:watch a;" + w26Watch.join(","))
-    player.execute("scriptevent w26:pong a;" + w26Everys.join(","))
+    w26Cmd("guard", "a;" + w26Guards.join(","))
+    w26Cmd("watch", "a;" + w26Watch.join(","))
+    w26Cmd("pong", "a;" + w26Everys.join(","))
 })
 
 //% color="#E04A3A" weight=100 block="イベント" icon="" groups='["ゲーム", "コース", "アイテム", "モンスター", "時間・★"]'
@@ -894,7 +921,7 @@ namespace W26Event {
     //% word.defl="go"   // v0.4.26 Miya 12/11「デフォルト、tじゃなくてgoに」
     //% group="ゲーム" weight=98
     export function onChat(word: string, handler: () => void): void {
-        w26Reg("chat:" + word, handler)
+        w26Reg("chat:" + word.substr(0, 40), handler)
         player.onChat(word, function () {
             w26InChat = true
             w26Who = W26_ALL
@@ -1132,8 +1159,8 @@ namespace W26Player {
     //% text.defl="やったね！"
     //% weight=60
     export function say(text: string): void {
-        if (w26Tok("say:" + text)) return
-        w26Person("say", text)
+        if (w26Tok("say:" + text.substr(0, 60))) return
+        w26Person("say", text.substr(0, 40))   // ワールドが 出すのは 40字まで（w26set.js）
     }
 }
 
